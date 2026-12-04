@@ -12,30 +12,30 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v3
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
+          cache: maven
 
       - name: Start PetClinic API
         run: |
           echo "Starting PetClinic API"
-          nohup mvn spring-boot:run &
+          nohup ./mvnw -B spring-boot:run > "${RUNNER_TEMP}/petclinic.log" 2>&1 &
 
       - name: Wait for API Availability
         run: |
-          timeout=60
-          while ! curl -s http://localhost:9966/petclinic > /dev/null; do
-            echo "Wating for API..."
-            sleep 1
-            ((timeout--))
-            if [ $timeout -le 0 ]; then
-              echo "API not available within timeout."
-              exit 1
+          for attempt in {1..120}; do
+            if curl -fsS --max-time 2 http://localhost:9966/petclinic/actuator/health | jq -e '.status == "UP"' > /dev/null; then
+              echo "API Available!"
+              exit 0
             fi
+            sleep 1
           done
-          echo "API Available!"
+          echo "API not available within timeout."
+          cat "${RUNNER_TEMP}/petclinic.log"
+          exit 1
 
       - name: Run Newman Tests
         run: |
