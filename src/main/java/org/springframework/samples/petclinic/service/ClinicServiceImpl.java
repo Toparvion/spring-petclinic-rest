@@ -17,6 +17,8 @@ package org.springframework.samples.petclinic.service;
 
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.orm.ObjectRetrievalFailureException;
 import org.springframework.samples.petclinic.model.Owner;
 import org.springframework.samples.petclinic.model.Pet;
@@ -77,6 +79,12 @@ public class ClinicServiceImpl implements ClinicService {
 	}
 
     @Override
+    @Transactional(readOnly = true)
+    public Page<Pet> findPets(Pageable pageable) throws DataAccessException {
+        return petRepository.findAll(pageable);
+    }
+
+    @Override
     @Transactional
     public void deletePet(Pet pet) throws DataAccessException {
         petRepository.delete(pet);
@@ -128,6 +136,15 @@ public class ClinicServiceImpl implements ClinicService {
     @Transactional(readOnly = true)
     public Collection<Owner> findAllOwners() throws DataAccessException {
         return ownerRepository.findAll();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<Owner> findOwners(String lastName, Pageable pageable) throws DataAccessException {
+        if (lastName != null) {
+            return ownerRepository.findByLastName(lastName, pageable);
+        }
+        return ownerRepository.findAll(pageable);
     }
 
     @Override

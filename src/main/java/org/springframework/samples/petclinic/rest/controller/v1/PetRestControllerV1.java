@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package org.springframework.samples.petclinic.rest.controller;
+package org.springframework.samples.petclinic.rest.controller.v1;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -50,7 +50,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @CrossOrigin(exposedHeaders = "errors, content-type")
 @RequestMapping("api")
-public class PetRestController implements PetsApi {
+public class PetRestControllerV1 implements PetsApi {
 
     private final ClinicService clinicService;
 
@@ -74,7 +74,7 @@ public class PetRestController implements PetsApi {
     @Nullable
     private final PetListPostProcessor petListPostProcessor;
 
-    public PetRestController(ClinicService clinicService,
+    public PetRestControllerV1(ClinicService clinicService,
                              PetMapper petMapper,
                              VisitMapper visitMapper,
                              @Nullable DiseaseRiskAiService diseaseRiskAiService,

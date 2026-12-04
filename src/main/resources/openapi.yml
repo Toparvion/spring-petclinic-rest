@@ -9,27 +9,31 @@ info:
 servers:
   - url: http://localhost:9966/petclinic/api
 tags:
-  - name: failing
+  - name: oops
     description: Endpoint which always returns an error.
-  - name: owner
+  - name: owners
     description: Endpoints related to pet owners.
-  - name: user
+  - name: owner-v2
+    description: Version 2 endpoints related to pet owners.
+  - name: users
     description: Endpoints related to users.
-  - name: pet
+  - name: pets
     description: Endpoints related to pets.
-  - name: vet
+  - name: pet-v2
+    description: Version 2 endpoints related to pets.
+  - name: vets
     description: Endpoints related to vets.
-  - name: visit
+  - name: visits
     description: Endpoints related to vet visits.
   - name: pettypes
     description: Endpoints related to pet types.
-  - name: specialty
+  - name: specialties
     description: Endpoints related to vet specialties.
 paths:
   /oops:
     get:
       tags:
-        - failing
+        - oops
       operationId: failingRequest
       summary: Always fails
       description: Produces sample error response.
@@ -61,7 +65,7 @@ paths:
   /owners:
     post:
       tags:
-        - owner
+        - owners
       operationId: addOwner
       summary: Adds a pet owner
       description: Records the details of a new pet owner.
@@ -93,7 +97,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
     get:
       tags:
-        - owner
+        - owners
       operationId: listOwners
       summary: Lists pet owners
       description: Returns an array of pet owners.
@@ -132,10 +136,77 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+  /v2/owners:
+    get:
+      tags:
+        - owner-v2
+      operationId: listOwnersPage
+      summary: Lists pet owners with pagination
+      description: Returns a page of pet owners.
+      parameters:
+        - name: lastName
+          in: query
+          description: Last name.
+          required: false
+          schema:
+            type: string
+            example: Davis
+        - name: page
+          in: query
+          description: Zero-based page index.
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            default: 0
+            example: 0
+        - name: size
+          in: query
+          description: Number of items per page.
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+            example: 5
+      responses:
+        200:
+          description: Owner page found and returned.
+          headers:
+            ETag:
+              description: An ID for this version of the response.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerPage'
+        304:
+          description: Not modified.
+          headers:
+            Etag:
+              description: An ID for this version of the response.
+              schema:
+                type: string
+        400:
+          description: Bad request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        500:
+          description: Server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
   /owners/{ownerId}:
     get:
       tags:
-        - owner
+        - owners
       operationId: getOwner
       summary: Get a pet owner by ID
       description: Returns the pet owner or a 404 error.
@@ -188,7 +259,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
     put:
       tags:
-        - owner
+        - owners
       operationId: updateOwner
       summary: Update a pet owner's details
       description: Updates the pet owner record with the specified details.
@@ -237,7 +308,7 @@ paths:
 
     delete:
       tags:
-        - owner
+        - owners
       operationId: deleteOwner
       summary: Delete an owner by ID
       description: Returns the owner or a 404 error.
@@ -291,7 +362,7 @@ paths:
   /owners/{ownerId}/pets:
     post:
       tags:
-        - pet
+        - owners
       operationId: addPetToOwner
       summary: Adds a pet to an owner
       description: Records the details of a new pet.
@@ -340,7 +411,7 @@ paths:
   /owners/{ownerId}/pets/{petId}:
     get:
       tags:
-        - pet
+        - owners
       operationId: getOwnersPet
       summary: Get a pet by ID
       description: Returns the pet or a 404 error.
@@ -402,7 +473,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
     put:
       tags:
-        - pet
+        - owners
       operationId: updateOwnersPet
 
       summary: Update a pet's details
@@ -457,7 +528,7 @@ paths:
   /owners/{ownerId}/pets/{petId}/visits:
     post:
       tags:
-        - visit
+        - owners
       operationId: addVisitToOwner
       summary: Adds a vet visit
       description: Records the details of a new vet visit.
@@ -767,7 +838,7 @@ paths:
   /pets:
     get:
       tags:
-        - pet
+        - pets
       operationId: listPets
       summary: Lists pet
       description: Returns an array of pet .
@@ -798,10 +869,64 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+  /v2/pets:
+    get:
+      tags:
+        - pet-v2
+      operationId: listPetsPage
+      summary: Lists pets with pagination.
+      description: Returns a page of pets.
+      parameters:
+        - name: page
+          in: query
+          description: Zero-based page index.
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            default: 0
+            example: 0
+        - name: size
+          in: query
+          description: Number of items per page.
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+            example: 5
+      responses:
+        200:
+          description: Page of pets found and returned.
+          headers:
+            ETag:
+              description: An ID for this version of the response.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PetPage'
+        400:
+          description: Bad request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        500:
+          description: Server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
   /pets/{petId}:
     get:
       tags:
-        - pet
+        - pets
       operationId: getPet
       summary: Get a pet by ID
       description: Returns the pet  or a 404 error.
@@ -854,7 +979,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
     put:
       tags:
-        - pet
+        - pets
       operationId: updatePet
       summary: Update a pet by ID
       description: Returns the pet or a 404 error.
@@ -914,7 +1039,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
     delete:
       tags:
-        - pet
+        - pets
       operationId: deletePet
       summary: Delete a pet by ID
       description: Returns the pet or a 404 error.
@@ -968,7 +1093,7 @@ paths:
   /pets/{petId}/recommendedVisits:
     get:
       tags:
-        - visit
+        - pets
       operationId: listRecommendedVisits
       summary: Lists recommended visits
       description: Returns an array of recommended visits for given pet
@@ -1012,7 +1137,7 @@ paths:
   /pets/{petId}/diagnostics:
     get:
       tags:
-        - pet
+        - pets
       operationId: petDiagnostics
       summary: Diagnose a pet with AI
       description: Leverage an LLM to determine the right diagnosis for a pet
@@ -1061,7 +1186,7 @@ paths:
   /visits:
     get:
       tags:
-        - visit
+        - visits
       operationId: listVisits
       summary: Lists visits
       description: Returns an array of visit .
@@ -1094,7 +1219,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
     post:
       tags:
-        - visit
+        - visits
       operationId: addVisit
       summary: Create a visit
       description: Creates a visit.
@@ -1145,7 +1270,7 @@ paths:
   /visits/{visitId}:
     get:
       tags:
-        - visit
+        - visits
       operationId: getVisit
       summary: Get a visit by ID
       description: Returns the visit or a 404 error.
@@ -1198,7 +1323,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
     put:
       tags:
-        - visit
+        - visits
       operationId: updateVisit
       summary: Update a visit by ID
       description: Returns the visit or a 404 error.
@@ -1258,7 +1383,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
     delete:
       tags:
-        - visit
+        - visits
       operationId: deleteVisit
       summary: Delete a visit by ID
       description: Returns the visit or a 404 error.
@@ -1312,7 +1437,7 @@ paths:
   /specialties:
     get:
       tags:
-        - specialty
+        - specialties
       operationId: listSpecialties
       summary: Lists specialties
       description: Returns an array of specialty .
@@ -1345,7 +1470,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
     post:
       tags:
-        - specialty
+        - specialties
       operationId: addSpecialty
       summary: Create a specialty
       description: Creates a specialty .
@@ -1396,7 +1521,7 @@ paths:
   /specialties/{specialtyId}:
     get:
       tags:
-        - specialty
+        - specialties
       operationId: getSpecialty
       summary: Get a specialty by ID
       description: Returns the specialty or a 404 error.
@@ -1449,7 +1574,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
     put:
       tags:
-        - specialty
+        - specialties
       operationId: updateSpecialty
       summary: Update a specialty by ID
       description: Returns the specialty or a 404 error.
@@ -1509,7 +1634,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
     delete:
       tags:
-        - specialty
+        - specialties
       operationId: deleteSpecialty
       summary: Delete a specialty by ID
       description: Returns the specialty or a 404 error.
@@ -1563,7 +1688,7 @@ paths:
   /vets:
     get:
       tags:
-        - vet
+        - vets
       operationId: listVets
       summary: Lists vets
       description: Returns an array of vets.
@@ -1597,7 +1722,7 @@ paths:
 
     post:
       tags:
-        - vet
+        - vets
       operationId: addVet
       summary: Create a Vet
       description: Creates a vet .
@@ -1648,7 +1773,7 @@ paths:
   /vets/{vetId}:
     get:
       tags:
-        - vet
+        - vets
       operationId: getVet
       summary: Get a vet by ID
       description: Returns the vet or a 404 error.
@@ -1701,7 +1826,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
     put:
       tags:
-        - vet
+        - vets
       operationId: updateVet
       summary: Update a vet  by ID
       description: Returns the vet or a 404 error.
@@ -1761,7 +1886,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
     delete:
       tags:
-        - vet
+        - vets
       operationId: deleteVet
       summary: Delete a vet by ID
       description: Returns the vet or a 404 error.
@@ -1815,7 +1940,7 @@ paths:
   /users:
     post:
       tags:
-        - user
+        - users
       operationId: addUser
       summary: Create a user
       description: Creates a user.
@@ -1952,6 +2077,7 @@ components:
           type: string
           maxLength: 80
           minLength: 1
+          pattern: "^[\\p{L}][\\p{L}\\s\\-&/]{0,79}$"
           example: radiology
       required:
         - id
@@ -1983,6 +2109,7 @@ components:
           type: string
           minLength: 1
           maxLength: 255
+          pattern: '[\s\S]*\S[\s\S]*'
           example: '110 W. Liberty St.'
         city:
           title: City
@@ -1990,14 +2117,15 @@ components:
           type: string
           minLength: 1
           maxLength: 80
+          pattern: '[\s\S]*\S[\s\S]*'
           example: Madison
         telephone:
           title: Telephone number
-          description: The telephone number of the pet owner.
+          description: The telephone number of the pet owner. For simplicity, this demo application accepts exactly 10 digits, without separators or an international prefix.
           type: string
-          minLength: 1
-          maxLength: 20
-          pattern: '^[0-9]*$'
+          minLength: 10
+          maxLength: 10
+          pattern: '^[0-9]{10}$'
           example: '6085551023'
       required:
         - firstName
@@ -2029,6 +2157,96 @@ components:
               readOnly: true
           required:
             - pets
+    OwnerPage:
+      title: Owner page
+      description: A page of pet owners.
+      type: object
+      properties:
+        content:
+          title: Content
+          description: Pet owners in the requested page.
+          type: array
+          items:
+            $ref: '#/components/schemas/Owner'
+        page:
+          title: Page
+          description: Zero-based page index.
+          type: integer
+          format: int32
+          minimum: 0
+          example: 0
+        size:
+          title: Size
+          description: Requested page size.
+          type: integer
+          format: int32
+          minimum: 1
+          example: 5
+        totalElements:
+          title: Total elements
+          description: Total number of owners matching the request.
+          type: integer
+          format: int64
+          minimum: 0
+          example: 10
+        totalPages:
+          title: Total pages
+          description: Total number of pages matching the request.
+          type: integer
+          format: int32
+          minimum: 0
+          example: 2
+      required:
+        - content
+        - page
+        - size
+        - totalElements
+        - totalPages
+    PetPage:
+      title: Pet page
+      description: A page of pets.
+      type: object
+      properties:
+        content:
+          title: Content
+          description: Pets in the requested page.
+          type: array
+          items:
+            $ref: '#/components/schemas/Pet'
+        page:
+          title: Page
+          description: Zero-based page index.
+          type: integer
+          format: int32
+          minimum: 0
+          example: 0
+        size:
+          title: Size
+          description: Requested page size.
+          type: integer
+          format: int32
+          minimum: 1
+          example: 5
+        totalElements:
+          title: Total elements
+          description: Total number of pets matching the request.
+          type: integer
+          format: int64
+          minimum: 0
+          example: 10
+        totalPages:
+          title: Total pages
+          description: Total number of pages matching the request.
+          type: integer
+          format: int32
+          minimum: 0
+          example: 2
+      required:
+        - content
+        - page
+        - size
+        - totalElements
+        - totalPages
     PetFields:
       title: Pet fields
       description: Editable fields of a pet.
@@ -2038,7 +2256,9 @@ components:
           title: Name
           description: The name of the pet.
           type: string
+          minLength: 1
           maxLength: 30
+          pattern: "^[\\p{L}]+([ '-][\\p{L}]+){0,2}$"
           example: Leo
         birthDate:
           title: Birth date
@@ -2046,6 +2266,7 @@ components:
           type: string
           format: date
           example: '2010-09-07'
+          x-field-extra-annotation: "@org.springframework.samples.petclinic.rest.validation.PetAgeValidation"
         type:
           $ref: '#/components/schemas/PetType'
       required:
@@ -2154,8 +2375,10 @@ components:
           type: string
           minLength: 1
           maxLength: 255
+          pattern: '[\s\S]*\S[\s\S]*'
           example: 'rabies shot'
       required:
+        - date
         - description
     Visit:
       title: Visit
@@ -2193,6 +2416,7 @@ components:
           type: string
           maxLength: 80
           minLength: 1
+          pattern: "^[\\p{L}][\\p{L}\\s\\-']{0,79}$"
           example: cat
       required:
         - name
@@ -2255,7 +2479,8 @@ components:
           type: string
           maxLength: 80
           minLength: 1
-          example: admin
+          pattern: "^ROLE_[A-Z][A-Z0-9_]{1,74}$"
+          example: ROLE_ADMIN
       required:
         - name
     Summary:

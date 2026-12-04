@@ -16,14 +16,16 @@
 
 package org.springframework.samples.petclinic.rest.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.springframework.samples.petclinic.rest.controller.v1.VisitRestControllerV1;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpMethod;
 import org.springframework.samples.petclinic.mapper.VisitMapper;
 import org.springframework.samples.petclinic.model.Owner;
 import org.springframework.samples.petclinic.model.Pet;
@@ -44,21 +46,24 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
- * Test class for {@link VisitRestController}
+ * Test class for {@link VisitRestControllerV1}
  *
  * @author Vitaliy Fedoriv
  */
 @SpringBootTest
 @ContextConfiguration(classes=ApplicationTestConfig.class)
 @WebAppConfiguration
-class VisitRestControllerTests {
+class VisitRestControllerV1Tests {
 
     @Autowired
-    private VisitRestController visitRestController;
+    private VisitRestControllerV1 visitRestControllerV1;
 
     @MockitoBean
     private ClinicService clinicService;
@@ -72,7 +77,7 @@ class VisitRestControllerTests {
 
     @BeforeEach
     void initVisits(){
-    	this.mockMvc = MockMvcBuilders.standaloneSetup(visitRestController)
+        this.mockMvc = MockMvcBuilders.standaloneSetup(visitRestControllerV1)
     			.setControllerAdvice(new ExceptionControllerAdvice())
     			.build();
 
@@ -113,6 +118,23 @@ class VisitRestControllerTests {
     	visits.add(visit);
 
 
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"POST", "PUT"})
+    @WithMockUser(roles = "OWNER_ADMIN")
+    void testBlankVisitDescriptionShouldReturnBadRequest(String method) throws Exception {
+        given(this.clinicService.findVisitById(2)).willReturn(visits.get(0));
+        Visit visit = visits.get(0);
+        visit.setDescription("   ");
+        String path = method.equals("POST") ? "/api/visits" : "/api/visits/2";
+
+        this.mockMvc.perform(request(HttpMethod.valueOf(method), path)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(new ObjectMapper().writeValueAsString(visitMapper.toVisitDto(visit))))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.schemaValidationErrors[0].field").value("description"));
+        verify(this.clinicService, never()).saveVisit(any());
     }
 
     @Test
@@ -160,19 +182,17 @@ class VisitRestControllerTests {
             .andExpect(status().isNotFound());
     }
 
-    @Test
+    @ParameterizedTest
+    @ValueSource(strings = {"", "/petclinic", "/clinic"})
     @WithMockUser(roles="OWNER_ADMIN")
-    void testCreateVisitSuccess() throws Exception {
-    	Visit newVisit = visits.get(0);
-    	newVisit.setId(999);
-    	ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        String newVisitAsJSON = mapper.writeValueAsString(visitMapper.toVisitDto(newVisit));
-    	System.out.println("newVisitAsJSON " + newVisitAsJSON);
-    	this.mockMvc.perform(post("/api/visits")
-    		.content(newVisitAsJSON).accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
-    		.andExpect(status().isCreated());
+    void testCreateVisitSuccess(String contextPath) throws Exception {
+        Visit newVisit = visits.get(0);
+        newVisit.setId(999);
+        String json = new ObjectMapper().writeValueAsString(visitMapper.toVisitDto(newVisit));
+        this.mockMvc.perform(post(contextPath + "/api/visits").contextPath(contextPath)
+                .contentType(MediaType.APPLICATION_JSON).content(json))
+            .andExpect(status().isCreated())
+            .andExpect(header().string("Location", contextPath + "/api/visits/999"));
     }
 
     @Test
@@ -182,7 +202,6 @@ class VisitRestControllerTests {
     	newVisit.setId(null);
         newVisit.setDescription(null);
     	ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
         String newVisitAsJSON = mapper.writeValueAsString(visitMapper.toVisitDto(newVisit));
     	this.mockMvc.perform(post("/api/visits")
         		.content(newVisitAsJSON).accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
@@ -191,13 +210,26 @@ class VisitRestControllerTests {
 
     @Test
     @WithMockUser(roles="OWNER_ADMIN")
+    void testCreateVisitWithoutDateShouldReturnBadRequest() throws Exception {
+        Visit newVisit = visits.get(0);
+        newVisit.setId(null);
+        newVisit.setDate(null);
+        ObjectMapper mapper = new ObjectMapper();
+        String newVisitAsJSON = mapper.writeValueAsString(visitMapper.toVisitDto(newVisit));
+        this.mockMvc.perform(post("/api/visits")
+                .content(newVisitAsJSON).accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.title").value("MethodArgumentNotValidException"))
+            .andExpect(jsonPath("$.schemaValidationErrors[0].field").value("date"));
+    }
+
+    @Test
+    @WithMockUser(roles="OWNER_ADMIN")
     void testUpdateVisitSuccess() throws Exception {
     	given(this.clinicService.findVisitById(2)).willReturn(visits.get(0));
     	Visit newVisit = visits.get(0);
     	newVisit.setDescription("rabies shot test");
     	ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         String newVisitAsJSON = mapper.writeValueAsString(visitMapper.toVisitDto(newVisit));
     	this.mockMvc.perform(put("/api/visits/2")
     		.content(newVisitAsJSON).accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
@@ -218,7 +250,6 @@ class VisitRestControllerTests {
     	Visit newVisit = visits.get(0);
         newVisit.setDescription(null);
     	ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
         String newVisitAsJSON = mapper.writeValueAsString(visitMapper.toVisitDto(newVisit));
     	this.mockMvc.perform(put("/api/visits/2")
     		.content(newVisitAsJSON).accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
@@ -227,10 +258,23 @@ class VisitRestControllerTests {
 
     @Test
     @WithMockUser(roles="OWNER_ADMIN")
+    void testUpdateVisitWithoutDateShouldReturnBadRequest() throws Exception {
+        Visit newVisit = visits.get(0);
+        newVisit.setDate(null);
+        ObjectMapper mapper = new ObjectMapper();
+        String newVisitAsJSON = mapper.writeValueAsString(visitMapper.toVisitDto(newVisit));
+        this.mockMvc.perform(put("/api/visits/2")
+                .content(newVisitAsJSON).accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.title").value("MethodArgumentNotValidException"))
+            .andExpect(jsonPath("$.schemaValidationErrors[0].field").value("date"));
+    }
+
+    @Test
+    @WithMockUser(roles="OWNER_ADMIN")
     void testDeleteVisitSuccess() throws Exception {
     	Visit newVisit = visits.get(0);
     	ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
         String newVisitAsJSON = mapper.writeValueAsString(visitMapper.toVisitDto(newVisit));
     	given(this.clinicService.findVisitById(2)).willReturn(visits.get(0));
     	this.mockMvc.perform(delete("/api/visits/2")
@@ -243,7 +287,6 @@ class VisitRestControllerTests {
     void testDeleteVisitError() throws Exception {
     	Visit newVisit = visits.get(0);
     	ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
         String newVisitAsJSON = mapper.writeValueAsString(visitMapper.toVisitDto(newVisit));
         given(this.clinicService.findVisitById(999)).willReturn(null);
         this.mockMvc.perform(delete("/api/visits/999")

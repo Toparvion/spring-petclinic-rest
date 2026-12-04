@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.springframework.samples.petclinic.rest.controller;
+package org.springframework.samples.petclinic.rest.controller.v1;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -45,7 +45,7 @@ import java.util.stream.Collectors;
 @RestController
 @CrossOrigin(exposedHeaders = "errors, content-type")
 @RequestMapping("api")
-public class VetRestController implements VetsApi {
+public class VetRestControllerV1 implements VetsApi {
 
     private final ClinicService clinicService;
     private final VetMapper vetMapper;
@@ -53,7 +53,7 @@ public class VetRestController implements VetsApi {
     @Nullable
     private final PortfolioService portfolioService;
 
-    public VetRestController(ClinicService clinicService, VetMapper vetMapper, SpecialtyMapper specialtyMapper,
+    public VetRestControllerV1(ClinicService clinicService, VetMapper vetMapper, SpecialtyMapper specialtyMapper,
                              @Nullable PortfolioService portfolioService) {
         this.clinicService = clinicService;
         this.vetMapper = vetMapper;
@@ -94,7 +94,7 @@ public class VetRestController implements VetsApi {
             vet.setSpecialties(vetSpecialities);
         }
         this.clinicService.saveVet(vet);
-        headers.setLocation(UriComponentsBuilder.newInstance().path("/api/vets/{id}").buildAndExpand(vet.getId()).toUri());
+        headers.setLocation(ResourceLocation.of("vets", vet.getId()));
         return new ResponseEntity<>(vetMapper.toVetDto(vet), headers, HttpStatus.CREATED);
     }
 

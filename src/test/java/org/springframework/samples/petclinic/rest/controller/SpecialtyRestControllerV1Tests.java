@@ -16,12 +16,19 @@
 
 package org.springframework.samples.petclinic.rest.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.samples.petclinic.rest.controller.v1.SpecialtyRestControllerV1;
+import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpMethod;
 import org.springframework.samples.petclinic.mapper.SpecialtyMapper;
 import org.springframework.samples.petclinic.model.Specialty;
 import org.springframework.samples.petclinic.rest.advice.ExceptionControllerAdvice;
@@ -38,21 +45,24 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
- * Test class for {@link SpecialtyRestController}
+ * Test class for {@link SpecialtyRestControllerV1}
  *
  * @author Vitaliy Fedoriv
  */
 @SpringBootTest
 @ContextConfiguration(classes=ApplicationTestConfig.class)
 @WebAppConfiguration
-class SpecialtyRestControllerTests {
+class SpecialtyRestControllerV1Tests {
 
     @Autowired
-    private SpecialtyRestController specialtyRestController;
+    private SpecialtyRestControllerV1 specialtyRestControllerV1;
 
     @Autowired
     private SpecialtyMapper specialtyMapper;
@@ -66,7 +76,7 @@ class SpecialtyRestControllerTests {
 
     @BeforeEach
     void initSpecialtys(){
-    	this.mockMvc = MockMvcBuilders.standaloneSetup(specialtyRestController)
+        this.mockMvc = MockMvcBuilders.standaloneSetup(specialtyRestControllerV1)
     			.setControllerAdvice(new ExceptionControllerAdvice())
     			.build();
     	specialties = new ArrayList<Specialty>();
@@ -86,6 +96,51 @@ class SpecialtyRestControllerTests {
     	specialty.setName("dentistry");
     	specialties.add(specialty);
 
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"POST", "PUT"})
+    @WithMockUser(roles = "VET_ADMIN")
+    void testBlankSpecialtyNameShouldReturnBadRequest(String method) throws Exception {
+        given(this.clinicService.findSpecialtyById(1)).willReturn(specialties.get(0));
+        Specialty specialty = specialties.get(0);
+        specialty.setName("   ");
+        String path = method.equals("POST") ? "/api/specialties" : "/api/specialties/1";
+
+        this.mockMvc.perform(request(HttpMethod.valueOf(method), path)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(new ObjectMapper().writeValueAsString(specialtyMapper.toSpecialtyDto(specialty))))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.schemaValidationErrors[0].field").value("name"));
+        verify(this.clinicService, never()).saveSpecialty(any());
+    }
+    private ResultActions postSpecialty(Specialty newSpecialty) throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        String newSpecialtyAsJSON = mapper.writeValueAsString(specialtyMapper.toSpecialtyDto(newSpecialty));
+        return this.mockMvc.perform(post("/api/specialties")
+                .content(newSpecialtyAsJSON).accept(MediaType.APPLICATION_JSON_VALUE).contentType(MediaType.APPLICATION_JSON_VALUE));
+    }
+
+    @WithMockUser(roles = "VET_ADMIN")
+    @ParameterizedTest
+    @ValueSource(strings = {"médecine interne", "radiology", "Hals-Nasen-Ohren-Heilkunde"})
+    void testCreateSpecialtyValidNameSuccess(String name) throws Exception {
+        Specialty newSpecialty = new Specialty();
+        newSpecialty.setId(999);
+        newSpecialty.setName(name);
+        postSpecialty(newSpecialty).andExpect(status().isCreated());
+    }
+
+    @WithMockUser(roles = "VET_ADMIN")
+    @ParameterizedTest
+    @ValueSource(strings = {"surgery!!!", "cat<script>", "123-test"})
+    void testCreateSpecialtyInvalidNameError(String name) throws Exception {
+        Specialty newSpecialty = new Specialty();
+        newSpecialty.setId(999);
+        newSpecialty.setName(name);
+        postSpecialty(newSpecialty).andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.title").value("MethodArgumentNotValidException"))
+            .andExpect(jsonPath("$.schemaValidationErrors[0].field").value("name"));
     }
 
     @Test

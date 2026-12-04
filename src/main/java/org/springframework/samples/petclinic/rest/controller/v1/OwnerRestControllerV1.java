@@ -14,7 +14,10 @@
  * limitations under the License.
  */
 
-package org.springframework.samples.petclinic.rest.controller;
+package org.springframework.samples.petclinic.rest.controller.v1;
+
+import java.util.Collection;
+import java.util.List;
 
 import java.util.Collection;
 import java.util.List;
@@ -44,7 +47,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.util.UriComponentsBuilder;
+
+import jakarta.transaction.Transactional;
 
 /**
  * @author Vitaliy Fedoriv
@@ -53,7 +57,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 @RestController
 @CrossOrigin(exposedHeaders = "errors, content-type")
 @RequestMapping("/api")
-public class OwnerRestController implements OwnersApi {
+public class OwnerRestControllerV1 implements OwnersApi {
 
     private final ClinicService clinicService;
 
@@ -66,7 +70,7 @@ public class OwnerRestController implements OwnersApi {
     @Nullable
     private final OwnerInfoService ownerInfoService;
 
-    public OwnerRestController(ClinicService clinicService,
+    public OwnerRestControllerV1(ClinicService clinicService,
                                OwnerMapper ownerMapper,
                                PetMapper petMapper,
                                VisitMapper visitMapper,
@@ -113,8 +117,7 @@ public class OwnerRestController implements OwnersApi {
         Owner owner = ownerMapper.toOwner(ownerFieldsDto);
         this.clinicService.saveOwner(owner);
         OwnerDto ownerDto = ownerMapper.toOwnerDto(owner);
-        headers.setLocation(UriComponentsBuilder.newInstance()
-            .path("/api/owners/{id}").buildAndExpand(owner.getId()).toUri());
+        headers.setLocation(ResourceLocation.of("owners", owner.getId()));
         return new ResponseEntity<>(ownerDto, headers, HttpStatus.CREATED);
     }
 
@@ -149,16 +152,18 @@ public class OwnerRestController implements OwnersApi {
     @PreAuthorize("hasRole(@roles.OWNER_ADMIN)")
     @Override
     public ResponseEntity<PetDto> addPetToOwner(Integer ownerId, PetFieldsDto petFieldsDto) {
+        Owner owner = this.clinicService.findOwnerById(ownerId);
+        if (owner == null) {
+            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+        }
         HttpHeaders headers = new HttpHeaders();
         Pet pet = petMapper.toPet(petFieldsDto);
-        Owner owner = new Owner();
         owner.setId(ownerId);
         pet.setOwner(owner);
         pet.getType().setName(null);
         this.clinicService.savePet(pet);
         PetDto petDto = petMapper.toPetDto(pet);
-        headers.setLocation(UriComponentsBuilder.newInstance().path("/api/pets/{id}")
-            .buildAndExpand(pet.getId()).toUri());
+        headers.setLocation(ResourceLocation.of("pets", pet.getId()));
         return new ResponseEntity<>(petDto, headers, HttpStatus.CREATED);
     }
 
@@ -189,8 +194,7 @@ public class OwnerRestController implements OwnersApi {
         visit.setPet(pet);
         this.clinicService.saveVisit(visit);
         VisitDto visitDto = visitMapper.toVisitDto(visit);
-        headers.setLocation(UriComponentsBuilder.newInstance().path("/api/visits/{id}")
-            .buildAndExpand(visit.getId()).toUri());
+        headers.setLocation(ResourceLocation.of("visits", visit.getId()));
         return new ResponseEntity<>(visitDto, headers, HttpStatus.CREATED);
     }
 

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package org.springframework.samples.petclinic.rest.controller;
+package org.springframework.samples.petclinic.rest.controller.v1;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -46,7 +46,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 @RestController
 @CrossOrigin(exposedHeaders = "errors, content-type")
 @RequestMapping("api")
-public class SpecialtyRestController implements SpecialtiesApi {
+public class SpecialtyRestControllerV1 implements SpecialtiesApi {
 
     private final ClinicService clinicService;
 
@@ -55,7 +55,7 @@ public class SpecialtyRestController implements SpecialtiesApi {
     @Nullable
     private final SpecialtyService specialtyService;
 
-    public SpecialtyRestController(ClinicService clinicService, SpecialtyMapper specialtyMapper, @Nullable SpecialtyService specialtyService) {
+    public SpecialtyRestControllerV1(ClinicService clinicService, SpecialtyMapper specialtyMapper, @Nullable SpecialtyService specialtyService) {
         this.clinicService = clinicService;
         this.specialtyMapper = specialtyMapper;
         this.specialtyService = specialtyService;
@@ -96,7 +96,7 @@ public class SpecialtyRestController implements SpecialtiesApi {
         HttpHeaders headers = new HttpHeaders();
         Specialty specialty = specialtyMapper.toSpecialty(specialtyDto);
         this.clinicService.saveSpecialty(specialty);
-        headers.setLocation(UriComponentsBuilder.newInstance().path("/api/specialties/{id}").buildAndExpand(specialty.getId()).toUri());
+        headers.setLocation(ResourceLocation.of("specialties", specialty.getId()));
         return new ResponseEntity<>(specialtyMapper.toSpecialtyDto(specialty), headers, HttpStatus.CREATED);
     }
 

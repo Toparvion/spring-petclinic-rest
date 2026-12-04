@@ -9,10 +9,6 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.util.DefaultPrettyPrinter;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jakarta.annotation.PostConstruct;
 import net.datafaker.Faker;
 import org.slf4j.Logger;
@@ -22,6 +18,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.samples.petclinic.rest.dto.PetDto;
 import org.springframework.samples.petclinic.service.perf.FakeImpl;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 import static java.util.stream.Collectors.joining;
 
@@ -71,13 +69,10 @@ public class PetListPostProcessor {
      */
     private void logPets(List<PetDto> pets) {
         try {
-            ObjectMapper mapper = new ObjectMapper();
-            mapper.setDefaultPrettyPrinter(new DefaultPrettyPrinter());
-            mapper.registerModule(new JavaTimeModule());
-            String json = mapper.writeValueAsString(pets);
+            String json = new JsonMapper().writerWithDefaultPrettyPrinter().writeValueAsString(pets);
             log.trace("Pets JSON: " + json);
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             throw new RuntimeException(e);
         }
     }
