@@ -22,3 +22,14 @@ jobs:
           cache: maven
       - name: Build and verify
         run: ./mvnw -B verify
+
+      # SonarCloud analysis is disabled for this fork.
+      # To enable it, configure a SonarCloud project for the fork and add a
+      # GitHub Actions repository secret named SONAR_TOKEN with permission to
+      # analyze that project. Replace the upstream sonar.projectKey and
+      # sonar.organization below with the fork's values, then uncomment the step.
+      #       - name: Analyze with SonarCloud
+      #         env:
+      #           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      #           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      #         run: ./mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=spring-petclinic_spring-petclinic-rest -Dsonar.organization=spring-petclinic
